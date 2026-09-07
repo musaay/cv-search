@@ -114,3 +114,63 @@ type CVUploadJob struct {
 	RetryCount   int
 	MaxRetries   int
 }
+
+// ─── Candidate CV (structured profile for the preview popup / PDF) ───────────
+
+// CandidateCVSummary is the headline block of a candidate CV.
+type CandidateCVSummary struct {
+	CurrentPosition      string   `json:"current_position,omitempty"`
+	Seniority            string   `json:"seniority,omitempty"`
+	TotalExperienceYears *float64 `json:"total_experience_years,omitempty"`
+}
+
+// CandidateCVSkill is a skill attached to the person node via HAS_SKILL.
+type CandidateCVSkill struct {
+	Name        string   `json:"name"`
+	Proficiency string   `json:"proficiency,omitempty"`
+	Years       *float64 `json:"years,omitempty"`
+}
+
+// CandidateCVExperience is a WORKS_AT / WORKED_AT edge to a company node.
+type CandidateCVExperience struct {
+	Company       string   `json:"company"`
+	Position      string   `json:"position,omitempty"`
+	StartYear     *int     `json:"start_year"`
+	EndYear       *int     `json:"end_year"`
+	IsCurrent     bool     `json:"is_current"`
+	DurationYears *float64 `json:"duration_years,omitempty"`
+}
+
+// CandidateCVEducation is a GRADUATED_FROM / STUDIED_AT edge to an education node.
+type CandidateCVEducation struct {
+	Institution    string `json:"institution"`
+	Degree         string `json:"degree,omitempty"`
+	Field          string `json:"field,omitempty"`
+	GraduationYear *int   `json:"graduation_year"`
+}
+
+// CandidateCVFile describes the source CV file (latest upload).
+type CandidateCVFile struct {
+	ID         int       `json:"id"`
+	Filename   string    `json:"filename"`
+	FileType   string    `json:"file_type"`
+	UploadedAt time.Time `json:"uploaded_at"`
+}
+
+// CandidateCV is the full structured CV returned by GET /candidates/{id}/cv.
+type CandidateCV struct {
+	CandidateID     int                     `json:"candidate_id"`
+	Name            string                  `json:"name"`
+	Email           string                  `json:"email,omitempty"`
+	Phone           string                  `json:"phone,omitempty"`
+	Location        string                  `json:"location,omitempty"`
+	Summary         CandidateCVSummary      `json:"summary"`
+	LatestInterview *InterviewSummary       `json:"latest_interview,omitempty"`
+	Interviews      []Interview             `json:"interviews"`
+	Skills          []CandidateCVSkill      `json:"skills"`
+	Experience      []CandidateCVExperience `json:"experience"`
+	Education       []CandidateCVEducation  `json:"education"`
+	Languages       []string                `json:"languages"`
+	CVFile          *CandidateCVFile        `json:"cv_file,omitempty"`
+	GeneratedAt     time.Time               `json:"generated_at"`
+}

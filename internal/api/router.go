@@ -107,6 +107,8 @@ func NewRouter(a *API) http.Handler {
 	mux.HandleFunc("POST /api/candidates/merge", a.MergeCandidatesHandler)
 	mux.HandleFunc("GET /api/candidates/{id}", a.GetCandidateHandler)
 	mux.HandleFunc("GET /api/candidates/{id}/similar", a.SimilarCandidatesHandler)
+	mux.HandleFunc("GET /api/candidates/{id}/cv", a.GetCandidateCVHandler)
+	mux.HandleFunc("GET /api/candidates/{id}/cv.pdf", a.GetCandidateCVPDFHandler)
 	mux.HandleFunc("POST /api/candidates/{id}/interviews", a.CreateInterviewHandler)
 	mux.HandleFunc("PUT /api/candidates/{id}/interviews/{iid}", a.UpdateInterviewHandler)
 	mux.HandleFunc("DELETE /api/candidates/{id}/interviews/{iid}", a.DeleteInterviewHandler)

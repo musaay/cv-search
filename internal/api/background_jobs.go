@@ -188,6 +188,11 @@ func (a *API) applyExtraction(ctx context.Context, jobID, cvFileID int64, extrac
 	for _, loc := range extraction.Locations {
 		batchItems = append(batchItems, storage.CVEntityBatchItem{Type: "location", Value: loc, Confidence: 0.85})
 	}
+	for _, lang := range extraction.Languages {
+		if lang = strings.TrimSpace(lang); lang != "" {
+			batchItems = append(batchItems, storage.CVEntityBatchItem{Type: "language", Value: lang, Confidence: 0.9})
+		}
+	}
 	_ = a.db.SaveCVEntitiesBatch(ctx, int(cvFileID), batchItems)
 
 	// Build graph from extraction

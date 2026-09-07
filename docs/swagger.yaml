@@ -124,12 +124,15 @@ definitions:
     type: object
   graphrag.CompanyNode:
     properties:
+      duration_years: {}
+      end_year: {}
       is_current:
         type: boolean
       name:
         type: string
       position:
         type: string
+      start_year: {}
     type: object
   graphrag.HybridSearchConfig:
     properties:
@@ -190,6 +193,102 @@ definitions:
           type: string
         type: array
     type: object
+  storage.CandidateCV:
+    properties:
+      candidate_id:
+        type: integer
+      cv_file:
+        $ref: '#/definitions/storage.CandidateCVFile'
+      education:
+        items:
+          $ref: '#/definitions/storage.CandidateCVEducation'
+        type: array
+      email:
+        type: string
+      experience:
+        items:
+          $ref: '#/definitions/storage.CandidateCVExperience'
+        type: array
+      generated_at:
+        type: string
+      interviews:
+        items:
+          $ref: '#/definitions/storage.Interview'
+        type: array
+      languages:
+        items:
+          type: string
+        type: array
+      latest_interview:
+        $ref: '#/definitions/storage.InterviewSummary'
+      location:
+        type: string
+      name:
+        type: string
+      phone:
+        type: string
+      skills:
+        items:
+          $ref: '#/definitions/storage.CandidateCVSkill'
+        type: array
+      summary:
+        $ref: '#/definitions/storage.CandidateCVSummary'
+    type: object
+  storage.CandidateCVEducation:
+    properties:
+      degree:
+        type: string
+      field:
+        type: string
+      graduation_year:
+        type: integer
+      institution:
+        type: string
+    type: object
+  storage.CandidateCVExperience:
+    properties:
+      company:
+        type: string
+      duration_years:
+        type: number
+      end_year:
+        type: integer
+      is_current:
+        type: boolean
+      position:
+        type: string
+      start_year:
+        type: integer
+    type: object
+  storage.CandidateCVFile:
+    properties:
+      file_type:
+        type: string
+      filename:
+        type: string
+      id:
+        type: integer
+      uploaded_at:
+        type: string
+    type: object
+  storage.CandidateCVSkill:
+    properties:
+      name:
+        type: string
+      proficiency:
+        type: string
+      years:
+        type: number
+    type: object
+  storage.CandidateCVSummary:
+    properties:
+      current_position:
+        type: string
+      seniority:
+        type: string
+      total_experience_years:
+        type: number
+    type: object
   storage.Criteria:
     properties:
       location:
@@ -200,6 +299,47 @@ definitions:
         items:
           type: string
         type: array
+    type: object
+  storage.Interview:
+    properties:
+      candidate_id:
+        type: integer
+      created_at:
+        type: string
+      id:
+        type: integer
+      interview_date:
+        type: string
+      interview_type:
+        description: technical, hr, case_study, other
+        type: string
+      interviewer_name:
+        type: string
+      notes:
+        type: string
+      outcome:
+        description: pre_interview, interview, decision_pending, hired, rejected_*,
+          withdrawn, pending, reserved_*
+        type: string
+      team:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  storage.InterviewSummary:
+    properties:
+      id:
+        type: integer
+      interview_date:
+        type: string
+      interview_type:
+        type: string
+      interviewer_name:
+        type: string
+      outcome:
+        type: string
+      team:
+        type: string
     type: object
 host: cv-search-production.up.railway.app
 info:
@@ -215,6 +355,66 @@ info:
   title: CV Search & GraphRAG API
   version: "2.0"
 paths:
+  /candidates/{id}/cv:
+    get:
+      description: Structured CV (summary, skills, experience, education, languages,
+        interviews, source file) assembled from the knowledge graph.
+      parameters:
+      - description: Candidate ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/storage.CandidateCV'
+        "400":
+          description: invalid candidate id
+          schema:
+            type: string
+        "404":
+          description: candidate not found
+          schema:
+            type: string
+      summary: Get candidate CV
+      tags:
+      - candidates
+  /candidates/{id}/cv.pdf:
+    get:
+      description: Server-rendered PDF of the structured CV. Pass ?inline=1 to display
+        in the browser instead of downloading.
+      parameters:
+      - description: Candidate ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Display inline instead of attachment
+        in: query
+        name: inline
+        type: boolean
+      produces:
+      - application/pdf
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "400":
+          description: invalid candidate id
+          schema:
+            type: string
+        "404":
+          description: candidate not found
+          schema:
+            type: string
+      summary: Download candidate CV as PDF
+      tags:
+      - candidates
   /candidates/duplicates:
     get:
       description: Returns groups of candidates sharing the same normalized name along

@@ -92,6 +92,94 @@ const docTemplate = `{
                 }
             }
         },
+        "/candidates/{id}/cv": {
+            "get": {
+                "description": "Structured CV (summary, skills, experience, education, languages, interviews, source file) assembled from the knowledge graph.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "candidates"
+                ],
+                "summary": "Get candidate CV",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Candidate ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/storage.CandidateCV"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid candidate id",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "404": {
+                        "description": "candidate not found",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/candidates/{id}/cv.pdf": {
+            "get": {
+                "description": "Server-rendered PDF of the structured CV. Pass ?inline=1 to display in the browser instead of downloading.",
+                "produces": [
+                    "application/pdf"
+                ],
+                "tags": [
+                    "candidates"
+                ],
+                "summary": "Download candidate CV as PDF",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Candidate ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Display inline instead of attachment",
+                        "name": "inline",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid candidate id",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "404": {
+                        "description": "candidate not found",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/cv/batch/{batch_id}": {
             "get": {
                 "description": "Get the processing status of all CVs uploaded in a bulk upload batch",
@@ -751,6 +839,8 @@ const docTemplate = `{
         "graphrag.CompanyNode": {
             "type": "object",
             "properties": {
+                "duration_years": {},
+                "end_year": {},
                 "is_current": {
                     "type": "boolean"
                 },
@@ -759,7 +849,8 @@ const docTemplate = `{
                 },
                 "position": {
                     "type": "string"
-                }
+                },
+                "start_year": {}
             }
         },
         "graphrag.HybridSearchConfig": {
@@ -844,6 +935,153 @@ const docTemplate = `{
                 }
             }
         },
+        "storage.CandidateCV": {
+            "type": "object",
+            "properties": {
+                "candidate_id": {
+                    "type": "integer"
+                },
+                "cv_file": {
+                    "$ref": "#/definitions/storage.CandidateCVFile"
+                },
+                "education": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/storage.CandidateCVEducation"
+                    }
+                },
+                "email": {
+                    "type": "string"
+                },
+                "experience": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/storage.CandidateCVExperience"
+                    }
+                },
+                "generated_at": {
+                    "type": "string"
+                },
+                "interviews": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/storage.Interview"
+                    }
+                },
+                "languages": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "latest_interview": {
+                    "$ref": "#/definitions/storage.InterviewSummary"
+                },
+                "location": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "phone": {
+                    "type": "string"
+                },
+                "skills": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/storage.CandidateCVSkill"
+                    }
+                },
+                "summary": {
+                    "$ref": "#/definitions/storage.CandidateCVSummary"
+                }
+            }
+        },
+        "storage.CandidateCVEducation": {
+            "type": "object",
+            "properties": {
+                "degree": {
+                    "type": "string"
+                },
+                "field": {
+                    "type": "string"
+                },
+                "graduation_year": {
+                    "type": "integer"
+                },
+                "institution": {
+                    "type": "string"
+                }
+            }
+        },
+        "storage.CandidateCVExperience": {
+            "type": "object",
+            "properties": {
+                "company": {
+                    "type": "string"
+                },
+                "duration_years": {
+                    "type": "number"
+                },
+                "end_year": {
+                    "type": "integer"
+                },
+                "is_current": {
+                    "type": "boolean"
+                },
+                "position": {
+                    "type": "string"
+                },
+                "start_year": {
+                    "type": "integer"
+                }
+            }
+        },
+        "storage.CandidateCVFile": {
+            "type": "object",
+            "properties": {
+                "file_type": {
+                    "type": "string"
+                },
+                "filename": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "uploaded_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "storage.CandidateCVSkill": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "proficiency": {
+                    "type": "string"
+                },
+                "years": {
+                    "type": "number"
+                }
+            }
+        },
+        "storage.CandidateCVSummary": {
+            "type": "object",
+            "properties": {
+                "current_position": {
+                    "type": "string"
+                },
+                "seniority": {
+                    "type": "string"
+                },
+                "total_experience_years": {
+                    "type": "number"
+                }
+            }
+        },
         "storage.Criteria": {
             "type": "object",
             "properties": {
@@ -858,6 +1096,66 @@ const docTemplate = `{
                     "items": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "storage.Interview": {
+            "type": "object",
+            "properties": {
+                "candidate_id": {
+                    "type": "integer"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "interview_date": {
+                    "type": "string"
+                },
+                "interview_type": {
+                    "description": "technical, hr, case_study, other",
+                    "type": "string"
+                },
+                "interviewer_name": {
+                    "type": "string"
+                },
+                "notes": {
+                    "type": "string"
+                },
+                "outcome": {
+                    "description": "pre_interview, interview, decision_pending, hired, rejected_*, withdrawn, pending, reserved_*",
+                    "type": "string"
+                },
+                "team": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "storage.InterviewSummary": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                },
+                "interview_date": {
+                    "type": "string"
+                },
+                "interview_type": {
+                    "type": "string"
+                },
+                "interviewer_name": {
+                    "type": "string"
+                },
+                "outcome": {
+                    "type": "string"
+                },
+                "team": {
+                    "type": "string"
                 }
             }
         }
