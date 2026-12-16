@@ -1,6 +1,8 @@
 package api
 
 import (
+	"crypto/subtle"
+	"log/slog"
 	"net/http"
 	"os"
 	"strings"
@@ -59,10 +61,41 @@ func corsMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-// authMiddleware enforces X-API-Key header if APP_API_KEY is configured.
+// authMiddleware enforces an API key on every request except /health and /swagger/.
+// The key is read from APP_API_KEY and may be sent either as
+//
+//	X-API-Key: <key>
+//	Authorization: Bearer <key>
+//
+// If APP_API_KEY is empty, auth is disabled (local development) and a warning is logged at startup.
 func authMiddleware(apiKey string, next http.Handler) http.Handler {
+	if apiKey == "" {
+		slog.Warn("APP_API_KEY is not set: API key auth is DISABLED, every endpoint is public")
+		return next
+	}
+	expected := []byte(apiKey)
+
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// [GEÇİCİ OLARAK KAPATILDI] - Frontend tarafındaki sorun çözülene kadar doğrulama devre dışı.
+		if r.URL.Path == "/health" || strings.HasPrefix(r.URL.Path, "/swagger/") {
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		key := r.Header.Get("X-API-Key")
+		if key == "" {
+			if bearer, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
+				key = strings.TrimSpace(bearer)
+			}
+		}
+
+		if key == "" || subtle.ConstantTimeCompare([]byte(key), expected) != 1 {
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("WWW-Authenticate", `Bearer realm="cv-search"`)
+			w.WriteHeader(http.StatusUnauthorized)
+			w.Write([]byte(`{"error":"unauthorized: invalid or missing API key"}`))
+			return
+		}
+
 		next.ServeHTTP(w, r)
 	})
 }
