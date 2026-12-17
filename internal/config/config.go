@@ -20,8 +20,13 @@ type Config struct {
 	// OpenAI embeddings key — always needed for vector search, even when using Groq for LLM.
 	OpenAIAPIKey string
 
-	// App API Key for securing endpoints
+	// App API Key for securing endpoints (service-to-service calls).
 	AppAPIKey string
+
+	// Kartezya HR token verification. HRJWTSecret must equal the HR backend's
+	// JWT_SECRET; HRJWTIssuer, if set, must equal its APP_NAME.
+	HRJWTSecret string
+	HRJWTIssuer string
 
 	// File storage
 	UploadsDir string
@@ -102,6 +107,8 @@ func LoadConfig() *Config {
 		LLMAPIKey:          llmAPIKey,
 		OpenAIAPIKey:       os.Getenv("OPENAI_API_KEY"),
 		AppAPIKey:          os.Getenv("APP_API_KEY"),
+		HRJWTSecret:        os.Getenv("HR_JWT_SECRET"),
+		HRJWTIssuer:        os.Getenv("HR_JWT_ISSUER"),
 		UploadsDir:         os.Getenv("UPLOADS_DIR"),
 		DisableLLMCache:    os.Getenv("LLM_CACHE_DISABLED") == "true",
 		MaxFileSizeMB:      maxFileSizeMB,
