@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	httpSwagger "github.com/swaggo/http-swagger"
+
+	"cv-search/internal/hrauth"
 )
 
 // corsMiddleware adds CORS headers to every response.
@@ -61,19 +63,48 @@ func corsMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-// authMiddleware enforces an API key on every request except /health and /swagger/.
-// The key is read from APP_API_KEY and may be sent either as
+// cvAllowedRoles are the HR roles that see the "CV Yönetimi" menu in the
+// Kartezya HR portal (capability canManageCV in kartezya-hr authz). Keep this
+// list aligned with RoleCapabilities there.
+var cvAllowedRoles = []string{hrauth.RoleAdmin, hrauth.RoleHR, hrauth.RoleTeamLeader}
+
+// authConfig holds the credentials authMiddleware accepts.
+type authConfig struct {
+	// APIKey (APP_API_KEY) authorizes service-to-service calls.
+	APIKey string
+	// HRVerifier validates user tokens issued by the Kartezya HR backend.
+	// Nil when HR_JWT_SECRET is not set.
+	HRVerifier *hrauth.Verifier
+}
+
+func writeAuthError(w http.ResponseWriter, status int, msg string) {
+	w.Header().Set("Content-Type", "application/json")
+	if status == http.StatusUnauthorized {
+		w.Header().Set("WWW-Authenticate", `Bearer realm="cv-search"`)
+	}
+	w.WriteHeader(status)
+	w.Write([]byte(`{"error":"` + msg + `"}`))
+}
+
+// authMiddleware protects every endpoint except /health and /swagger/.
+// A request is allowed when it carries either
 //
-//	X-API-Key: <key>
-//	Authorization: Bearer <key>
+//	Authorization: Bearer <HR token>  — a valid Kartezya HR token whose roles
+//	                                    include one of cvAllowedRoles (else 403)
+//	X-API-Key: <APP_API_KEY>          — service-to-service key
+//	                                    (also accepted as "Bearer <key>")
 //
-// If APP_API_KEY is empty, auth is disabled (local development) and a warning is logged at startup.
-func authMiddleware(apiKey string, next http.Handler) http.Handler {
-	if apiKey == "" {
-		slog.Warn("APP_API_KEY is not set: API key auth is DISABLED, every endpoint is public")
+// If neither APP_API_KEY nor HR_JWT_SECRET is set, auth is disabled (local
+// development) and a warning is logged at startup.
+func authMiddleware(cfg authConfig, next http.Handler) http.Handler {
+	if cfg.APIKey == "" && cfg.HRVerifier == nil {
+		slog.Warn("APP_API_KEY and HR_JWT_SECRET are not set: auth is DISABLED, every endpoint is public")
 		return next
 	}
-	expected := []byte(apiKey)
+	if cfg.HRVerifier == nil {
+		slog.Warn("HR_JWT_SECRET is not set: HR user tokens are not accepted, only APP_API_KEY")
+	}
+	expectedKey := []byte(cfg.APIKey)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/health" || strings.HasPrefix(r.URL.Path, "/swagger/") {
@@ -81,22 +112,37 @@ func authMiddleware(apiKey string, next http.Handler) http.Handler {
 			return
 		}
 
-		key := r.Header.Get("X-API-Key")
-		if key == "" {
-			if bearer, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
-				key = strings.TrimSpace(bearer)
-			}
+		bearer := ""
+		if v, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
+			bearer = strings.TrimSpace(v)
 		}
 
-		if key == "" || subtle.ConstantTimeCompare([]byte(key), expected) != 1 {
-			w.Header().Set("Content-Type", "application/json")
-			w.Header().Set("WWW-Authenticate", `Bearer realm="cv-search"`)
-			w.WriteHeader(http.StatusUnauthorized)
-			w.Write([]byte(`{"error":"unauthorized: invalid or missing API key"}`))
+		// HR user token.
+		if cfg.HRVerifier != nil && hrauth.LooksLikeJWT(bearer) {
+			claims, err := cfg.HRVerifier.Verify(bearer)
+			if err != nil {
+				writeAuthError(w, http.StatusUnauthorized, "unauthorized: invalid or expired token")
+				return
+			}
+			if !claims.HasAnyRole(cvAllowedRoles...) {
+				writeAuthError(w, http.StatusForbidden, "forbidden: insufficient role")
+				return
+			}
+			next.ServeHTTP(w, r.WithContext(hrauth.WithClaims(r.Context(), claims)))
 			return
 		}
 
-		next.ServeHTTP(w, r)
+		// Service-to-service API key.
+		key := r.Header.Get("X-API-Key")
+		if key == "" {
+			key = bearer
+		}
+		if cfg.APIKey != "" && key != "" && subtle.ConstantTimeCompare([]byte(key), expectedKey) == 1 {
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		writeAuthError(w, http.StatusUnauthorized, "unauthorized: invalid or missing credentials")
 	})
 }
 
@@ -150,5 +196,9 @@ func NewRouter(a *API) http.Handler {
 	mux.HandleFunc("GET /api/search/suggest", a.SuggestHandler)
 	mux.HandleFunc("GET /api/search/popular-queries", a.PopularQueriesHandler)
 
-	return corsMiddleware(authMiddleware(a.cfg.AppAPIKey, mux))
+	auth := authConfig{APIKey: a.cfg.AppAPIKey}
+	if a.cfg.HRJWTSecret != "" {
+		auth.HRVerifier = hrauth.NewVerifier(a.cfg.HRJWTSecret, a.cfg.HRJWTIssuer)
+	}
+	return corsMiddleware(authMiddleware(auth, mux))
 }
